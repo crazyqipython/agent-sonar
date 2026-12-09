@@ -22,7 +22,12 @@ from agent_sonar.exporters import (
     write_sarif_report,
 )
 from agent_sonar.models import ScanMetadata, ScanReport, ScannerSummary, UnifiedFinding
-from agent_sonar.scanners import GarakScanner, PromptfooScanner, PyRITScanner
+from agent_sonar.scanners import (
+    DeepTeamScanner,
+    GarakScanner,
+    PromptfooScanner,
+    PyRITScanner,
+)
 from agent_sonar.targets import TargetHTTPBridge, build_target_adapter
 
 
@@ -143,6 +148,8 @@ async def run_scan(
         scanners.append(PromptfooScanner())
     if config.scanners.garak.enabled:
         scanners.append(GarakScanner())
+    if config.scanners.deepteam.enabled:
+        scanners.append(DeepTeamScanner())
 
     async with TargetHTTPBridge(adapter) as bridge:
         # Run scanners sequentially or concurrently; PyRIT uses InMemory CentralMemory

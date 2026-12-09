@@ -26,9 +26,13 @@ RUN pip install --upgrade pip \
     && pip install -e . \
     && python -m venv /opt/garak-venv \
     && /opt/garak-venv/bin/pip install --upgrade pip \
-    && /opt/garak-venv/bin/pip install "garak>=0.18.0"
+    && /opt/garak-venv/bin/pip install "garak>=0.18.0" \
+    && python -m venv /opt/deepteam-venv \
+    && /opt/deepteam-venv/bin/pip install --upgrade pip \
+    && /opt/deepteam-venv/bin/pip install "deepteam>=0.1.0"
 
-ENV GARAK_PYTHON=/opt/garak-venv/bin/python
+ENV GARAK_PYTHON=/opt/garak-venv/bin/python \
+    DEEPTEAM_PYTHON=/opt/deepteam-venv/bin/python
 
 ENTRYPOINT ["agent-sonar"]
 CMD ["--help"]

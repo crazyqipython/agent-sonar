@@ -26,6 +26,9 @@ dependencies = [
 garak = [
     "garak>=0.10.0",
 ]
+deepteam = [
+    "deepteam>=0.1.0",
+]
 mcp = [
     "mcp>=1.2.0",
 ]

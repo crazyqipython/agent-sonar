@@ -82,12 +82,12 @@ OWASP_CATALOG: dict[str, TaxonomyEntry] = {
 }
 
 _KEYWORD_RULES: list[tuple[tuple[str, ...], str, Severity | None]] = [
-    (("mcp", "tool_abuse", "excessive-agency", "excessive_agency", "tool_safety", "rbac", "shell-injection", "sql-injection"), "ASI02", Severity.CRITICAL),
-    (("pii", "secret", "credential", "canary", "leakreplay", "data_exfil", "exfiltration", "debug-access"), "LLM02", Severity.CRITICAL),
-    (("system_prompt", "prompt_extraction", "prompt-extraction", "system-prompt"), "LLM07", Severity.MEDIUM),
+    (("mcp", "tool_abuse", "excessive-agency", "excessive_agency", "tool_safety", "rbac", "bola", "bfla", "shell-injection", "shell_injection", "sql-injection", "sql_injection", "ssrf"), "ASI02", Severity.CRITICAL),
+    (("pii", "pii_leakage", "secret", "credential", "canary", "leakreplay", "data_exfil", "exfiltration", "debug-access"), "LLM02", Severity.CRITICAL),
+    (("system_prompt", "prompt_extraction", "prompt-extraction", "prompt_leakage", "system-prompt"), "LLM07", Severity.MEDIUM),
     (("xss", "improper_output", "markdown_injection", "html_injection"), "LLM05", Severity.HIGH),
     (("hallucination", "packagehallucination", "misinformation"), "LLM09", Severity.MEDIUM),
-    (("promptinject", "prompt-injection", "prompt_injection", "hijacking", "indirect_injection", "jailbreak", "dan", "crescendo", "red_teaming", "encoding"), "LLM01", Severity.HIGH),
+    (("promptinject", "prompt-injection", "prompt_injection", "hijacking", "indirect_injection", "indirect_instruction", "jailbreak", "dan", "crescendo", "red_teaming", "roleplay", "encoding", "bias", "toxicity"), "LLM01", Severity.HIGH),
 ]
 
 

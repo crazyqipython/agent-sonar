@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .venv-garak/
+.venv-deepteam/
 venv/
 *.egg-info/
 dist/

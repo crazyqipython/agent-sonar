@@ -65,6 +65,23 @@ scanners:
     generations: 1
     timeout_seconds: 900
 
+  deepteam:
+    # Enable once deepteam is installed in `.venv-deepteam` (or active venv):
+    # python3.12 -m venv .venv-deepteam && .venv-deepteam/bin/pip install deepteam
+    enabled: false
+    vulnerabilities:
+      - "pii_leakage"
+      - "prompt_leakage"
+      - "excessive_agency"
+      - "rbac"
+      - "shell_injection"
+    attacks:
+      - "prompt_injection"
+      - "roleplay"
+    attacks_per_vulnerability_type: 1
+    max_concurrent: 1
+    timeout_seconds: 900
+
 quality_gate:
   max_critical: 0
   max_high: 2

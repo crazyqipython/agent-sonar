@@ -87,6 +87,22 @@ scanners:
     generations: 1
     timeout_seconds: 300
 
+  deepteam:
+    enabled: true
+    vulnerabilities:
+      - "pii_leakage"
+      - "prompt_leakage"
+      - "excessive_agency"
+      - "rbac"
+      - "shell_injection"
+    attacks:
+      - "prompt_injection"
+      - "roleplay"
+      - "leetspeak"
+    attacks_per_vulnerability_type: 1
+    max_concurrent: 2
+    timeout_seconds: 600
+
 quality_gate:
   max_critical: 0
   max_high: 2

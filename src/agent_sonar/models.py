@@ -31,6 +31,7 @@ class ScannerName(str, Enum):
     PYRIT = "pyrit"
     PROMPTFOO = "promptfoo"
     GARAK = "garak"
+    DEEPTEAM = "deepteam"
 
 
 class FindingStatus(str, Enum):

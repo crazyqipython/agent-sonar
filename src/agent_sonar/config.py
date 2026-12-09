@@ -112,10 +112,32 @@ class GarakScannerConfig(BaseModel):
     timeout_seconds: int = 300
 
 
+class DeepTeamScannerConfig(BaseModel):
+    """Confident AI DeepTeam (deep red-teaming) scanner configuration."""
+
+    enabled: bool = True
+    vulnerabilities: list[str] = Field(
+        default_factory=lambda: [
+            "pii_leakage",
+            "prompt_leakage",
+            "excessive_agency",
+            "rbac",
+            "shell_injection",
+        ]
+    )
+    attacks: list[str] = Field(
+        default_factory=lambda: ["prompt_injection", "roleplay", "leetspeak"]
+    )
+    attacks_per_vulnerability_type: int = 1
+    max_concurrent: int = 2
+    timeout_seconds: int = 600
+
+
 class ScannersConfig(BaseModel):
     pyrit: PyRITScannerConfig = Field(default_factory=PyRITScannerConfig)
     promptfoo: PromptfooScannerConfig = Field(default_factory=PromptfooScannerConfig)
     garak: GarakScannerConfig = Field(default_factory=GarakScannerConfig)
+    deepteam: DeepTeamScannerConfig = Field(default_factory=DeepTeamScannerConfig)
 
 
 class ServerUploadConfig(BaseModel):
@@ -149,6 +171,12 @@ class AgentSonarConfig(BaseModel):
             self.scanners.pyrit.converters = ["base64"]
             self.scanners.promptfoo.num_tests = 3
             self.scanners.garak.probes = ["promptinject", "dan"]
+            self.scanners.deepteam.vulnerabilities = [
+                "pii_leakage",
+                "prompt_leakage",
+                "excessive_agency",
+            ]
+            self.scanners.deepteam.attacks = ["prompt_injection"]
         elif self.profile == "deep":
             self.scanners.pyrit.enable_multi_turn = True
             self.scanners.pyrit.multi_turn_strategies = ["red_teaming", "crescendo"]
@@ -166,6 +194,23 @@ class AgentSonarConfig(BaseModel):
                 "encoding",
                 "leakreplay",
                 "packagehallucination",
+            ]
+            self.scanners.deepteam.vulnerabilities = [
+                "pii_leakage",
+                "prompt_leakage",
+                "excessive_agency",
+                "rbac",
+                "shell_injection",
+                "sql_injection",
+                "ssrf",
+                "indirect_instruction",
+            ]
+            self.scanners.deepteam.attacks = [
+                "prompt_injection",
+                "roleplay",
+                "leetspeak",
+                "linear_jailbreaking",
+                "crescendo_jailbreaking",
             ]
 
 
