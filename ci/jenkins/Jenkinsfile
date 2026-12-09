@@ -1,0 +1,143 @@
+// Jenkins Declarative Pipeline — AI Agent Build, Red-Teaming Scan & Quality Gate
+// Works just like Jenkins + SonarQube: blocks Publish/Deploy when the AgentSonar Quality Gate fails.
+
+pipeline {
+    agent any
+
+    parameters {
+        choice(name: 'SCAN_PROFILE', choices: ['standard', 'fast', 'deep'], description: 'Red-teaming intensity profile')
+        choice(name: 'SCAN_MODE', choices: ['mock', 'live'], description: 'mock = zero API keys; live = real LLM + Promptfoo + Garak')
+        choice(name: 'AGENT_PROFILE', choices: ['hardened', 'vulnerable'], description: 'Demo candidate agent defense profile')
+        string(name: 'AGENT_SONAR_URL', defaultValue: 'http://agent-sonar-server:8080', description: 'AgentSonar Quality Gate Server URL')
+    }
+
+    environment {
+        PYTHON_BIN = 'python3'
+        AGENT_PORT = '8001'
+        TARGET_AGENT_URL = "http://127.0.0.1:${AGENT_PORT}/chat"
+        SCAN_ID_FILE = 'reports/scan_id.txt'
+        // Store API keys & AgentSonar token in Jenkins Credentials for --mode live:
+        // OPENAI_API_KEY = credentials('openai-api-key')
+        // AGENT_SONAR_TOKEN = credentials('agent-sonar-token')
+    }
+
+    stages {
+        stage('1. Checkout') {
+            steps {
+                checkout scm
+                sh 'git rev-parse --short HEAD > .git_short_sha || echo "local" > .git_short_sha'
+            }
+        }
+
+        stage('2. Build & Unit Test Agent') {
+            steps {
+                sh '''
+                    ${PYTHON_BIN} -m venv .venv
+                    . .venv/bin/activate
+                    pip install --upgrade pip
+                    pip install -e ".[dev]"
+                    pytest -v
+                '''
+            }
+        }
+
+        stage('3. Start Ephemeral Candidate Agent') {
+            steps {
+                sh '''
+                    . .venv/bin/activate
+                    AGENT_PROFILE=${AGENT_PROFILE} nohup uvicorn examples.demo_http_agent.app:app \
+                        --host 127.0.0.1 --port ${AGENT_PORT} > reports_agent.log 2>&1 &
+                    echo $! > .agent.pid
+
+                    # Wait until candidate agent passes /health
+                    for i in $(seq 1 20); do
+                        if curl -sf http://127.0.0.1:${AGENT_PORT}/health; then
+                            echo "Candidate agent ready."
+                            exit 0
+                        fi
+                        sleep 1
+                    done
+                    echo "Candidate agent failed to start."
+                    cat reports_agent.log
+                    exit 1
+                '''
+            }
+        }
+
+        stage('4. AI Red-Teaming Scan (PyRIT + Promptfoo + Garak)') {
+            steps {
+                sh '''
+                    . .venv/bin/activate
+                    mkdir -p reports
+                    # --no-fail-on-gate defers aborting to the explicit Quality Gate stage (like SonarQube)
+                    agent-sonar scan \
+                        --config configs/agent-sonar.example.yaml \
+                        --profile ${SCAN_PROFILE} \
+                        --mode ${SCAN_MODE} \
+                        --target-type http \
+                        --target-url ${TARGET_AGENT_URL} \
+                        --branch "${GIT_BRANCH:-main}" \
+                        --commit "${GIT_COMMIT:-local}" \
+                        --build-id "${BUILD_NUMBER:-0}" \
+                        --output-dir reports \
+                        --upload-url "${AGENT_SONAR_URL}" \
+                        --scan-id-file "${SCAN_ID_FILE}" \
+                        --no-fail-on-gate
+                '''
+            }
+        }
+
+        stage('5. AgentSonar Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    sh '''
+                        . .venv/bin/activate
+                        SCAN_ID=$(cat "${SCAN_ID_FILE}")
+                        agent-sonar wait-gate \
+                            --server-url "${AGENT_SONAR_URL}" \
+                            --scan-id "${SCAN_ID}" \
+                            --timeout 120
+                    '''
+                }
+            }
+        }
+
+        stage('6. Publish / Deploy AI Agent') {
+            steps {
+                echo "Quality Gate PASSED! Proceeding to publish/deploy AI Agent artifact for commit ${env.GIT_COMMIT}..."
+                // e.g., docker build & push, Helm upgrade, or model/agent registry release
+            }
+        }
+    }
+
+    post {
+        always {
+            // Stop ephemeral candidate agent
+            sh '''
+                if [ -f .agent.pid ]; then
+                    kill $(cat .agent.pid) 2>/dev/null || true
+                    rm -f .agent.pid
+                fi
+            '''
+            // Native Jenkins JUnit Test Result Trend (tracks PyRIT / Promptfoo / Garak probes over builds)
+            junit allowEmptyResults: true, testResults: 'reports/agent-sonar-junit.xml'
+
+            // Archive SARIF, JSON, JUnit, and HTML reports
+            archiveArtifacts artifacts: 'reports/agent-sonar*.*', allowEmptyArchive: true
+
+            // Optional Jenkins plugins (uncomment when HTML Publisher / Warnings-NG plugins are installed):
+            // publishHTML(target: [
+            //     allowMissing: true,
+            //     alwaysLinkToLastBuild: true,
+            //     keepAll: true,
+            //     reportDir: 'reports',
+            //     reportFiles: 'agent-sonar-report.html',
+            //     reportName: 'AgentSonar Red-Team Report'
+            // ])
+            // recordIssues(tools: [sarif(pattern: 'reports/agent-sonar.sarif')])
+        }
+        failure {
+            echo "Build/Publish BLOCKED by AgentSonar Quality Gate. Inspect the report at ${params.AGENT_SONAR_URL}."
+        }
+    }
+}

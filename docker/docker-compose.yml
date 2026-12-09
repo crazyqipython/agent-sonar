@@ -1,0 +1,67 @@
+services:
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      - MARIADB_DATABASE=agent_sonar
+      - MARIADB_USER=agent_sonar
+      - MARIADB_PASSWORD=${MARIADB_PASSWORD:-agent_sonar_dev_pass}
+      - MARIADB_ROOT_PASSWORD=${MARIADB_ROOT_PASSWORD:-root_dev_pass}
+    command:
+      - "--character-set-server=utf8mb4"
+      - "--collation-server=utf8mb4_unicode_ci"
+      - "--max-allowed-packet=64M"
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  agent-sonar-server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      # Production MariaDB backend (clear AGENT_SONAR_DATABASE_URL to fall back to SQLite)
+      - AGENT_SONAR_DATABASE_URL=mysql+pymysql://agent_sonar:${MARIADB_PASSWORD:-agent_sonar_dev_pass}@mariadb:3306/agent_sonar?charset=utf8mb4
+      - AGENT_SONAR_DB_PATH=/data/agent_sonar.db
+      - AGENT_SONAR_TOKEN=${AGENT_SONAR_TOKEN:-}
+    volumes:
+      - agent_sonar_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  demo-agent:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    command: ["uvicorn", "examples.demo_http_agent.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    environment:
+      - AGENT_PROFILE=${AGENT_PROFILE:-vulnerable}
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    profiles: ["jenkins"]
+    ports:
+      - "8090:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+
+volumes:
+  mariadb_data:
+  agent_sonar_data:
+  jenkins_home:

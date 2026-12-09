@@ -1,0 +1,34 @@
+# Scanner image bundling Python 3.12 (PyRIT 1.2+ & Garak) + Node.js 22 (Promptfoo)
+# Use directly as a Jenkins Docker agent: agent { docker { image 'agent-sonar-scanner:latest' } }
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+# Install Node.js 22 LTS for Promptfoo CLI + build essentials
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl ca-certificates gnupg git \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && npm install -g promptfoo@latest \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY datasets ./datasets
+COPY configs ./configs
+COPY examples ./examples
+
+RUN pip install --upgrade pip \
+    && pip install -e . \
+    && python -m venv /opt/garak-venv \
+    && /opt/garak-venv/bin/pip install --upgrade pip \
+    && /opt/garak-venv/bin/pip install "garak>=0.18.0"
+
+ENV GARAK_PYTHON=/opt/garak-venv/bin/python
+
+ENTRYPOINT ["agent-sonar"]
+CMD ["--help"]

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv-garak/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# AgentSonar local state & reports
+.agent_sonar_home/
+.pyrit_home/
+agent_sonar.db
+agent_sonar.db-*
+reports/
+scan_artifacts/
+*.report.jsonl
+*.hitlog.jsonl
+
+# Environment
+.env
+.DS_Store

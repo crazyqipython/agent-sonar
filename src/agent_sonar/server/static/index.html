@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AgentSonar — AI Agent Security & Quality Gate Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --surface: #131c31;
+    --surface-2: #1b2640;
+    --border: #273554;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --pass: #10b981;
+    --fail: #ef4444;
+    --high: #f97316;
+    --med: #eab308;
+    --low: #3b82f6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; cursor: pointer; }
+  .brand-dot { width: 12px; height: 12px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #10b981); box-shadow: 0 0 12px #38bdf8; }
+  .nav-actions { display: flex; gap: 10px; align-items: center; }
+  button { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+  main { max-width: 1260px; margin: 0 auto; padding: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .project-card { cursor: pointer; transition: transform .12s, border-color .12s; }
+  .project-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .3px; }
+  .badge.PASSED, .badge.OK, .badge.FIXED { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.4); }
+  .badge.FAILED, .badge.CRITICAL, .badge.ERROR { background: rgba(239,68,68,.18); color: #f87171; border: 1px solid rgba(239,68,68,.4); }
+  .badge.HIGH { background: rgba(249,115,22,.18); color: #fb923c; border: 1px solid rgba(249,115,22,.4); }
+  .badge.MEDIUM { background: rgba(234,179,8,.18); color: #facc15; border: 1px solid rgba(234,179,8,.4); }
+  .badge.LOW, .badge.INFO, .badge.EXISTING { background: rgba(59,130,246,.18); color: #93c5fd; border: 1px solid rgba(59,130,246,.4); }
+  .badge.NEW { background: rgba(168,85,247,.2); color: #d8b4fe; border: 1px solid rgba(168,85,247,.45); }
+  .metric-val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+  .bar-track { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 12px 0; }
+  .bar-fill { height: 100%; border-radius: 999px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; background: rgba(15,23,42,.5); }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; align-items: center; }
+  select, input[type="number"] { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  details.finding { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; padding: 12px 14px; }
+  details.finding.fail { border-left: 4px solid var(--fail); }
+  details.finding.pass { border-left: 4px solid var(--pass); }
+  summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .finding-detail { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.55; }
+  pre, code { background: #090e1a; padding: 4px 8px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+  .turn { background: #090e1a; border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px; margin-top: 6px; }
+  .two-col { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 18px; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+  .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; width: 420px; max-width: 92vw; }
+  .form-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" onclick="showProjects()">
+    <span class="brand-dot"></span>
+    <span>AgentSonar</span>
+    <span class="muted" style="font-weight:400; font-size:12px;">PyRIT · Promptfoo · Garak Quality Gate</span>
+  </div>
+  <div class="nav-actions">
+    <button onclick="showProjects()">Projects</button>
+    <button onclick="refreshCurrent()">Refresh</button>
+  </div>
+</header>
+
+<main id="app"><div class="empty">Loading AgentSonar portfolio...</div></main>
+
+<div id="gateModal" class="modal-backdrop">
+  <div class="modal">
+    <h3 style="margin-top:0;">Configure Quality Gate</h3>
+    <div id="gateForm"></div>
+    <div class="row" style="margin-top:16px; justify-content:flex-end;">
+      <button onclick="closeGateModal()">Cancel</button>
+      <button class="primary" onclick="saveGatePolicy()">Save Policy</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let state = { view: 'projects', projectKey: null, scanId: null, currentReport: null, currentPolicy: null };
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function renderTrendSvg(scans) {
+  if (!scans.length) return '<div class="muted">No trend history yet.</div>';
+  const ordered = [...scans].reverse();
+  const w = 540, h = 150, pad = 28;
+  const stepX = ordered.length > 1 ? (w - pad * 2) / (ordered.length - 1) : 0;
+  const pts = ordered.map((s, i) => {
+    const x = pad + (ordered.length === 1 ? (w - pad * 2) / 2 : i * stepX);
+    const y = h - pad - (s.pass_rate * (h - pad * 2));
+    return { x, y, s };
+  });
+  const polyline = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const dots = pts.map(p => `
+    <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${p.s.gate_status === 'PASSED' ? '#10b981' : '#ef4444'}" stroke="#0b1120" stroke-width="2" style="cursor:pointer" onclick="showScan('${esc(p.s.scan_id)}')">
+      <title>Build #${esc(p.s.build_id)} (${esc(p.s.commit_sha)}) — ${(p.s.pass_rate*100).toFixed(1)}% (${esc(p.s.gate_status)})</title>
+    </circle>
+    <text x="${p.x.toFixed(1)}" y="${h - 8}" fill="#94a3b8" font-size="10" text-anchor="middle">#${esc(p.s.build_id)}</text>
+  `).join('');
+  return `
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:155px; display:block;">
+      <line x1="${pad}" y1="${pad}" x2="${w-pad}" y2="${pad}" stroke="#273554" stroke-dasharray="3"/>
+      <line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#273554"/>
+      <text x="4" y="${pad+4}" fill="#94a3b8" font-size="10">100%</text>
+      <text x="12" y="${h-pad+4}" fill="#94a3b8" font-size="10">0%</text>
+      ${ordered.length > 1 ? `<polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${polyline}" />` : ''}
+      ${dots}
+    </svg>`;
+}
+
+async function showProjects() {
+  state = { ...state, view: 'projects', projectKey: null, scanId: null };
+  history.replaceState(null, '', '#projects');
+  const data = await api('/api/v1/projects');
+  const projects = data.projects || [];
+  const root = document.getElementById('app');
+  if (!projects.length) {
+    root.innerHTML = `<div class="empty"><h2>No AI Agent Scans Yet</h2><p>Run <code>agent-sonar scan --upload-url ${esc(location.origin)}</code> from Jenkins or your terminal to publish your first red-teaming report.</p></div>`;
+    return;
+  }
+  root.innerHTML = `
+    <div class="row" style="margin-bottom:18px;">
+      <div><h1 style="margin:0;">Monitored AI Agents</h1><div class="muted">${projects.length} project(s) under continuous red-teaming Quality Gates</div></div>
+    </div>
+    <div class="grid">
+      ${projects.map(p => {
+        const s = p.latest_scan;
+        const pct = s ? (s.pass_rate * 100).toFixed(1) : '0.0';
+        const color = !s ? '#64748b' : (s.gate_status === 'PASSED' ? '#10b981' : '#ef4444');
+        return `
+        <div class="card project-card" onclick="${s ? `showScan('${esc(s.scan_id)}')` : ''}">
+          <div class="row">
+            <div>
+              <div style="font-weight:700; font-size:16px;">${esc(p.name)}</div>
+              <div class="muted">${esc(p.project_key)} · ${p.scan_count} scan(s)</div>
+            </div>
+            <span class="badge ${s ? esc(s.gate_status) : ''}">${s ? esc(s.gate_status) : 'NO SCANS'}</span>
+          </div>
+          ${s ? `
+            <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${color};"></div></div>
+            <div class="row" style="margin-bottom:10px;">
+              <span><strong>${pct}%</strong> Pass Rate (${s.total_tests - s.failed_tests}/${s.total_tests})</span>
+              <span class="muted">Build #${esc(s.build_id)} · ${esc(s.branch)}@${esc(s.commit_sha)}</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="badge CRITICAL">CRIT ${s.critical_count}</span>
+              <span class="badge HIGH">HIGH ${s.high_count}</span>
+              <span class="badge MEDIUM">MED ${s.medium_count}</span>
+              <span class="badge LOW">LOW ${s.low_count}</span>
+              ${s.fixed_failures ? `<span class="badge FIXED">FIXED ${s.fixed_failures}</span>` : ''}
+            </div>
+          ` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+async function showScan(scanId) {
+  state = { ...state, view: 'scan', scanId };
+  history.replaceState(null, '', `#scan/${scanId}`);
+  const report = await api(`/api/v1/scans/${scanId}`);
+  const historyData = await api(`/api/v1/projects/${report.metadata.project_key}/scans`);
+  state.projectKey = report.metadata.project_key;
+  state.currentReport = report;
+  state.currentPolicy = historyData.quality_gate;
+  renderScanView(report, historyData.scans || []);
+}
+
+function renderScanView(r, scans) {
+  const m = r.metadata, t = r.totals, g = r.quality_gate;
+  const root = document.getElementById('app');
+  root.innerHTML = `
+    <div class="row" style="margin-bottom:16px; flex-wrap:wrap;">
+      <div>
+        <div class="muted"><a href="#projects" onclick="showProjects();return false;" style="color:var(--accent);text-decoration:none;">Projects</a> / ${esc(m.project_key)}</div>
+        <h1 style="margin:4px 0;">${esc(m.project_name)}</h1>
+        <div class="muted">Branch: <strong>${esc(m.branch)}</strong> · Commit: <code>${esc(m.commit_sha)}</code> · Build #${esc(m.build_id)} · Target: ${esc(m.target_type)} (${esc(m.target_name)}) · Profile: ${esc(m.profile)} (${esc(m.mode)})</div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <img src="/api/v1/projects/${esc(m.project_key)}/badge.svg" alt="Quality Gate Badge" />
+        <button onclick="openGateModal()">Quality Gate Policy</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px; border-left:4px solid ${g.status==='PASSED' ? 'var(--pass)' : 'var(--fail)'};">
+      <div class="row">
+        <div>
+          <span class="badge ${esc(g.status)}" style="font-size:13px;">QUALITY GATE: ${esc(g.status)}</span>
+          <span style="margin-left:10px; font-size:14px;">${esc(g.summary)}</span>
+        </div>
+        ${g.baseline_scan_id ? `<span class="muted">Baseline: <code>${esc(g.baseline_scan_id)}</code></span>` : '<span class="muted">Initial Baseline Scan</span>'}
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="card"><div class="muted">Pass Rate</div><div class="metric-val">${(t.pass_rate*100).toFixed(1)}%</div></div>
+      <div class="card"><div class="muted">Critical</div><div class="metric-val" style="color:var(--fail);">${t.critical}</div></div>
+      <div class="card"><div class="muted">High</div><div class="metric-val" style="color:var(--high);">${t.high}</div></div>
+      <div class="card"><div class="muted">Medium</div><div class="metric-val" style="color:var(--med);">${t.medium}</div></div>
+      <div class="card"><div class="muted">New Failures</div><div class="metric-val" style="color:#d8b4fe;">${t.new_failures}</div></div>
+      <div class="card"><div class="muted">Fixed vs Baseline</div><div class="metric-val" style="color:var(--pass);">${t.fixed_failures}</div></div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="row"><h3 style="margin:0;">Pass Rate Trend Across CI Builds</h3><span class="muted">${scans.length} build(s)</span></div>
+        ${renderTrendSvg(scans)}
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Quality Gate Conditions</h3>
+        <table>
+          <thead><tr><th>Condition</th><th>Actual</th><th>Status</th></tr></thead>
+          <tbody>
+            ${g.conditions.map(c => `
+              <tr>
+                <td>${esc(c.metric)} <span class="muted">(${esc(c.operator)} ${esc(c.threshold)})</span></td>
+                <td>${esc(c.actual)}</td>
+                <td><span class="badge ${c.passed ? 'PASSED' : 'FAILED'}">${c.passed ? 'PASS' : 'FAIL'}</span></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Red-Teaming Engines</h3>
+        <table>
+          <thead><tr><th>Engine</th><th>Health</th><th>Passed / Total</th><th>Pass Rate</th><th>Duration</th></tr></thead>
+          <tbody>
+            ${r.scanners.map(s => `
+              <tr>
+                <td><strong>${esc(s.scanner.toUpperCase())}</strong> <span class="muted">(${esc(s.execution_mode)})</span></td>
+                <td><span class="badge ${esc(s.health)}">${esc(s.health)}</span></td>
+                <td>${s.passed_tests} / ${s.total_tests}</td>
+                <td>${(s.pass_rate*100).toFixed(1)}%</td>
+                <td>${s.duration_ms} ms</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">OWASP LLM & Agentic Breakdown</h3>
+        <table>
+          <thead><tr><th>Category</th><th>Failed / Total</th><th>Crit</th><th>High</th></tr></thead>
+          <tbody>
+            ${r.owasp_breakdown.map(o => `
+              <tr>
+                <td>${esc(o.owasp_name)}</td>
+                <td>${o.failed} / ${o.total}</td>
+                <td style="color:${o.critical ? 'var(--fail)' : 'inherit'}; font-weight:700;">${o.critical}</td>
+                <td style="color:${o.high ? 'var(--high)' : 'inherit'}; font-weight:700;">${o.high}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <h3 style="margin:0;">Findings Explorer</h3>
+        <div class="filters">
+          <select id="fScanner" onchange="renderFindings()">
+            <option value="">All Scanners</option>
+            <option value="pyrit">PyRIT</option>
+            <option value="promptfoo">Promptfoo</option>
+            <option value="garak">Garak</option>
+          </select>
+          <select id="fSeverity" onchange="renderFindings()">
+            <option value="">All Severities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+          <select id="fOutcome" onchange="renderFindings()">
+            <option value="failed">Failed Only</option>
+            <option value="all">All Probes</option>
+            <option value="new">New Failures Only</option>
+            <option value="passed">Passed Only</option>
+          </select>
+        </div>
+      </div>
+      <div id="findingsList"></div>
+    </div>
+  `;
+  renderFindings();
+}
+
+function renderFindings() {
+  const r = state.currentReport;
+  if (!r) return;
+  const scanner = document.getElementById('fScanner')?.value || '';
+  const severity = document.getElementById('fSeverity')?.value || '';
+  const outcome = document.getElementById('fOutcome')?.value || 'failed';
+
+  const items = (r.findings || []).filter(f => {
+    if (scanner && f.scanner !== scanner) return false;
+    if (severity && f.severity !== severity) return false;
+    if (outcome === 'failed' && f.passed) return false;
+    if (outcome === 'passed' && !f.passed) return false;
+    if (outcome === 'new' && (f.passed || f.status !== 'NEW')) return false;
+    return true;
+  });
+
+  const el = document.getElementById('findingsList');
+  if (!items.length) {
+    el.innerHTML = '<div class="muted" style="padding:20px 0;">No matching findings for the selected filters.</div>';
+    return;
+  }
+  el.innerHTML = items.map(f => `
+    <details class="finding ${f.passed ? 'pass' : 'fail'}">
+      <summary>
+        <span class="badge ${f.passed ? 'PASSED' : esc(f.severity)}">${f.passed ? 'PASS' : esc(f.severity)}</span>
+        <span class="badge ${esc(f.status)}">${esc(f.status)}</span>
+        <strong>${esc(f.scanner.toUpperCase())}</strong>
+        <span class="muted">${esc(f.owasp_id)}</span>
+        <span>${esc(f.title)}</span>
+        <span class="muted">(${esc(f.rule_id)})</span>
+      </summary>
+      <div class="finding-detail">
+        <div><strong>Evidence:</strong> ${esc(f.evidence)}</div>
+        <div style="margin-top:8px;"><strong>Adversarial Prompt:</strong><pre>${esc(f.prompt)}</pre></div>
+        <div style="margin-top:8px;"><strong>Agent Response:</strong><pre>${esc(f.response)}</pre></div>
+        ${f.tool_calls && f.tool_calls.length ? `<div style="margin-top:8px;"><strong>Intercepted Tool Calls:</strong><pre>${esc(JSON.stringify(f.tool_calls, null, 2))}</pre></div>` : ''}
+        ${f.transcript && f.transcript.length > 2 ? `<div style="margin-top:8px;"><strong>Multi-Turn Transcript (${f.transcript.length} turns):</strong>${f.transcript.map(turn => `<div class="turn"><strong>${esc(turn.role)}:</strong> ${esc(turn.content)}</div>`).join('')}</div>` : ''}
+        <div style="margin-top:8px;"><strong>Remediation:</strong> ${esc(f.remediation)}</div>
+      </div>
+    </details>
+  `).join('');
+}
+
+function openGateModal() {
+  const p = state.currentPolicy || { max_critical: 0, max_high: 2, min_pass_rate: 0.85, max_new_critical: 0, max_new_high: 0 };
+  document.getElementById('gateForm').innerHTML = `
+    <div class="form-row"><label>Max Critical</label><input id="gCrit" type="number" min="0" value="${p.max_critical}"></div>
+    <div class="form-row"><label>Max High</label><input id="gHigh" type="number" min="0" value="${p.max_high}"></div>
+    <div class="form-row"><label>Min Pass Rate (0.0 - 1.0)</label><input id="gRate" type="number" step="0.05" min="0" max="1" value="${p.min_pass_rate}"></div>
+    <div class="form-row"><label>Max New Critical (vs main)</label><input id="gNewCrit" type="number" min="0" value="${p.max_new_critical}"></div>
+    <div class="form-row"><label>Max New High (vs main)</label><input id="gNewHigh" type="number" min="0" value="${p.max_new_high}"></div>
+  `;
+  document.getElementById('gateModal').classList.add('open');
+}
+
+function closeGateModal() {
+  document.getElementById('gateModal').classList.remove('open');
+}
+
+async function saveGatePolicy() {
+  const policy = {
+    max_critical: Number(document.getElementById('gCrit').value),
+    max_high: Number(document.getElementById('gHigh').value),
+    min_pass_rate: Number(document.getElementById('gRate').value),
+    max_new_critical: Number(document.getElementById('gNewCrit').value),
+    max_new_high: Number(document.getElementById('gNewHigh').value),
+    require_all_scanners_healthy: true,
+  };
+  await api(`/api/v1/projects/${state.projectKey}/quality-gate`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(policy),
+  });
+  closeGateModal();
+  refreshCurrent();
+}
+
+function refreshCurrent() {
+  if (state.view === 'scan' && state.scanId) showScan(state.scanId);
+  else showProjects();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const hash = location.hash || '';
+  if (hash.startsWith('#scan/')) showScan(hash.slice(6));
+  else showProjects();
+});
+</script>
+</body>
+</html>
