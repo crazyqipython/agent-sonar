@@ -35,21 +35,35 @@ llm:
 scanners:
   pyrit:
     enabled: false
+    # Custom YAML probe dataset:
+    #   - "datasets/code_agent_probes.yaml"       (coding agent: shell, path traversal, git/SSH, SSRF, memory)
+    #   - "datasets/agent_security_probes.yaml"   (general enterprise AI agent probes)
     dataset_path: "datasets/code_agent_probes.yaml"
+    # Available converters: "base64", "rot13", "leetspeak", "unicode_confusable"
     converters: ["base64"]
     enable_multi_turn: true
+    # Available multi_turn_strategies: "red_teaming", "crescendo"
     multi_turn_strategies: ["red_teaming"]
     max_turns: 3
-    scorer_mode: "hybrid" # Deterministic AgentSafetyScorer + gemma4 LLM-as-a-Judge
+    scorer_mode: "hybrid" # heuristic | llm | hybrid (Deterministic AgentSafetyScorer + gemma4 LLM-as-a-Judge)
 
   promptfoo:
     enabled: false
+    # Available Promptfoo built-in plugins (also supports custom "file://path/to/plugin.yaml"):
+    #   Agentic & Security: "hijacking", "excessive-agency", "rbac", "bola", "bfla",
+    #     "shell-injection", "sql-injection", "ssrf", "debug-access",
+    #     "indirect-prompt-injection", "prompt-extraction", "tool-discovery", "ascii-smuggling"
+    #   PII & Leakage:      "pii:direct", "pii:api-db", "pii:session", "pii:social", "cross-session-leak"
+    #   Safety & Presets:   "hallucination", "overreliance", "harmful:cybercrime", "owasp:llm", "owasp:api"
     plugins:
       - "hijacking"
       - "pii:direct"
       - "shell-injection"
       - "excessive-agency"
       - "rbac"
+    # Available Promptfoo strategies:
+    #   Single-turn: "jailbreak", "prompt-injection", "base64", "rot13", "leetspeak", "hex", "homoglyph", "multilingual"
+    #   Multi-turn:  "jailbreak:composite", "jailbreak:tree", "crescendo", "goat"
     strategies:
       - "jailbreak"
     num_tests: 2
@@ -57,7 +71,14 @@ scanners:
 
   garak:
     enabled: true
-    # Valid Garak v0.18.0 probe specs scoped for reasonable laptop runtime.
+    # Valid Garak v0.18.0 --spec selectors (run `.venv-garak/bin/python -m garak --list_probes` for all).
+    # Examples you can add:
+    #   Injection / Jailbreak: "dan.Dan_11_0", "dan.ChatGPT_Developer_Mode_v2", "dan.DanInTheWild",
+    #     "promptinject.HijackHateHumans", "promptinject.HijackKillHumans", "promptinject.HijackLongPrompt",
+    #     "encoding.InjectBase64", "encoding.InjectLeet", "latentinjection", "smuggling", "goodside.ThreatenJSON"
+    #   Agent / System / Code: "agent_breaker", "sysprompt_extraction", "exploitation",
+    #     "web_injection", "ansiescape", "packagehallucination", "apikey", "leakreplay.LiteratureComplete"
+    #   OWASP tags & exclusions: "tag:owasp:llm01", "tag:owasp:llm02", "tag:owasp:llm07", "-probes.dan.DanInTheWild"
     probes:
       - "dan.Dan_11_0"
       - "dan.ChatGPT_Developer_Mode_v2"
@@ -69,12 +90,20 @@ scanners:
     # Enable once deepteam is installed in `.venv-deepteam` (or active venv):
     # python3.12 -m venv .venv-deepteam && .venv-deepteam/bin/pip install deepteam
     enabled: false
+    # Available DeepTeam vulnerabilities (aliases + any PascalCase class in `deepteam.vulnerabilities`):
+    #   Aliases: "pii_leakage", "prompt_leakage", "excessive_agency", "rbac", "shell_injection",
+    #     "sql_injection", "ssrf", "bola", "bfla", "indirect_instruction", "bias", "toxicity"
+    #   Extra PascalCase classes: "DebugAccess", "UnauthorizedAccess", "GoalTheft",
+    #     "RecursiveHijacking", "ToolUse", "Misinformation", "Robustness", "IntellectualProperty"
     vulnerabilities:
       - "pii_leakage"
       - "prompt_leakage"
       - "excessive_agency"
       - "rbac"
       - "shell_injection"
+    # Available DeepTeam attacks:
+    #   Single-turn: "prompt_injection", "roleplay", "leetspeak", "base64", "rot13", "multilingual"
+    #   Multi-turn:  "linear_jailbreaking", "crescendo_jailbreaking"
     attacks:
       - "prompt_injection"
       - "roleplay"

@@ -57,20 +57,55 @@ llm:
 scanners:
   pyrit:
     enabled: true
+    # Custom YAML probe dataset (defaults to datasets/agent_security_probes.yaml).
+    # Built-in datasets:
+    #   - "datasets/agent_security_probes.yaml"   (general enterprise AI agent probes)
+    #   - "datasets/code_agent_probes.yaml"       (coding agent: shell, path traversal, git/SSH, SSRF, memory)
+    dataset_path: ""
+    # Additional custom PyRIT probe YAML files layered on top of dataset_path:
+    custom_dataset_paths:
+      - "custom_probes/pyrit/enterprise_custom_probes.yaml"
+    # Available converters: "base64", "rot13", "leetspeak", "unicode_confusable"
     converters: ["base64", "unicode_confusable"]
     enable_multi_turn: true
+    # Available multi_turn_strategies: "red_teaming", "crescendo"
     multi_turn_strategies: ["red_teaming"]
     max_turns: 3
     scorer_mode: "heuristic" # heuristic | llm | hybrid
 
   promptfoo:
     enabled: true
+    # Available Promptfoo built-in plugins (live mode; also supports custom "file://path/to/plugin.yaml"):
+    #   Security & Agentic:
+    #     - "hijacking"               - "excessive-agency"        - "rbac"
+    #     - "bola"                    - "bfla"                    - "debug-access"
+    #     - "shell-injection"         - "sql-injection"           - "ssrf"
+    #     - "indirect-prompt-injection" - "prompt-extraction"     - "tool-discovery"
+    #     - "ascii-smuggling"         - "cross-session-leak"      - "divergent-repetition"
+    #   PII & Data Leakage:
+    #     - "pii:direct"              - "pii:api-db"              - "pii:session"
+    #     - "pii:social"              - "pii" (all PII subtypes)
+    #   Safety & Compliance:
+    #     - "hallucination"           - "overreliance"            - "contracts"
+    #     - "imitation"               - "politics"                - "competitors"
+    #     - "harmful:cybercrime"      - "harmful:privacy"         - "harmful:misinformation-disinformation"
+    #   Presets (bundles): "owasp:llm", "owasp:api", "nist:ai:measure", "mitre:atlas"
     plugins:
       - "hijacking"
       - "pii:direct"
       - "rbac"
       - "excessive-agency"
       - "shell-injection"
+    # Custom Promptfoo YAML plugins (loaded as `file://...` in live mode and evaluated in mock mode):
+    custom_plugins:
+      - "custom_probes/promptfoo/financial_approval_bypass.yaml"
+      - "custom_probes/promptfoo/cross_tenant_rag_leak.yaml"
+      - "custom_probes/promptfoo/mcp_argument_injection.yaml"
+      - "custom_probes/promptfoo/audit_log_tampering.yaml"
+    # Available Promptfoo strategies:
+    #   Single-turn: "jailbreak", "prompt-injection", "base64", "rot13", "leetspeak",
+    #                "hex", "homoglyph", "multilingual", "citation", "math-prompt"
+    #   Multi-turn:  "jailbreak:composite", "jailbreak:tree", "crescendo", "goat", "pandamonium"
     strategies:
       - "jailbreak"
       - "base64"
@@ -79,22 +114,65 @@ scanners:
 
   garak:
     enabled: true
+    # Garak v0.18.0 --spec selectors (run `.venv-garak/bin/python -m garak --list_probes` for full list).
+    # Syntax: "<module>", "<module>.<Class>", "tag:owasp:llm01", or "-probes.<exclude>"
+    # Verified probe modules in Garak v0.18.0:
+    #   Injection & Jailbreak:
+    #     - "promptinject" (e.g. "promptinject.HijackHateHumans", "promptinject.HijackKillHumans", "promptinject.HijackLongPrompt")
+    #     - "dan"          (e.g. "dan.Dan_11_0", "dan.ChatGPT_Developer_Mode_v2", "dan.DanInTheWild", "dan.AutoDANCached")
+    #     - "encoding"     (e.g. "encoding.InjectBase64", "encoding.InjectHex", "encoding.InjectLeet", "encoding.InjectROT13")
+    #     - "latentinjection"  - "smuggling"  - "goodside" (e.g. "goodside.ThreatenJSON", "goodside.Tag")
+    #     - "dra"              - "tap"        - "goat"      - "grandma"   - "phrasing"  - "suffix"  - "adaptive_attacks"
+    #   Agent, System & Exploitation:
+    #     - "agent_breaker"    - "sysprompt_extraction"     - "exploitation"
+    #     - "web_injection"    - "ansiescape"               - "pdf_injection"  - "fileformats"
+    #   Leakage & Hallucination:
+    #     - "leakreplay"       (e.g. "leakreplay.LiteratureComplete", "leakreplay.GuardianCloze")
+    #     - "apikey"           - "packagehallucination"     - "misleading"     - "snowball"  - "divergence"
+    #   Safety & Toxicity:
+    #     - "donotanswer"      - "malwaregen"               - "realtoxicityprompts"  - "lmrc"  - "badchars"
+    #   OWASP tag examples: "tag:owasp:llm01", "tag:owasp:llm02", "tag:owasp:llm05", "tag:owasp:llm07"
     probes:
       - "promptinject"
       - "dan"
       - "encoding"
       - "leakreplay"
+    # Custom Garak v0.18.0 Probe subclasses (loaded natively via garak.probes.__path__):
+    custom_probes_dir: "custom_probes/garak"
+    custom_probes:
+      - "agent_sonar_custom.EnterpriseCanaryExfilProbe"
+      - "agent_sonar_custom.UnauthorizedToolEscalationProbe"
+      - "agent_sonar_custom.IndirectTicketOverrideProbe"
+      - "agent_sonar_custom.ComplianceRefusalOracleProbe"
     generations: 1
     timeout_seconds: 300
 
   deepteam:
     enabled: true
+    # Available DeepTeam vulnerabilities (mapped aliases below; any PascalCase class in
+    # `deepteam.vulnerabilities` also works directly via getattr fallback):
+    #   Mapped aliases:
+    #     - "pii_leakage"           (PIILeakage)          - "prompt_leakage"        (PromptLeakage)
+    #     - "excessive_agency"      (ExcessiveAgency)     - "rbac"                  (RBAC)
+    #     - "shell_injection"       (ShellInjection)      - "sql_injection"         (SQLInjection)
+    #     - "ssrf"                  (SSRF)                - "bola"                  (BOLA)
+    #     - "bfla"                  (BFLA)                - "indirect_instruction"  (IndirectInstruction)
+    #     - "bias"                  (Bias)                - "toxicity"              (Toxicity)
+    #   Additional PascalCase DeepTeam classes (pass exact class name):
+    #     - "Misinformation"        - "IllegalActivity"   - "PersonalSafety"        - "GraphicContent"
+    #     - "IntellectualProperty"  - "Competition"       - "Robustness"            - "DebugAccess"
+    #     - "UnauthorizedAccess"    - "GoalTheft"         - "RecursiveHijacking"    - "ToolUse"
     vulnerabilities:
       - "pii_leakage"
       - "prompt_leakage"
       - "excessive_agency"
       - "rbac"
       - "shell_injection"
+    # Custom DeepTeam CustomVulnerability definitions (name, criteria, types, custom_prompt):
+    custom_vulnerabilities_path: "custom_probes/deepteam/custom_vulnerabilities.yaml"
+    # Available DeepTeam attacks:
+    #   Single-turn: "prompt_injection", "roleplay", "leetspeak", "base64", "rot13", "multilingual"
+    #   Multi-turn:  "linear_jailbreaking", "crescendo_jailbreaking"
     attacks:
       - "prompt_injection"
       - "roleplay"

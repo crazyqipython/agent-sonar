@@ -414,6 +414,23 @@ class PyRITScanner(BaseScanner):
         single_cases = list(raw_ds.get("single_turn_cases") or [])
         multi_objectives = list(raw_ds.get("multi_turn_objectives") or [])
 
+        # Layer any custom PyRIT probe YAML files on top of the base dataset
+        for extra_path_str in pyrit_cfg.custom_dataset_paths:
+            extra_path = Path(extra_path_str)
+            if not extra_path.is_absolute():
+                extra_path = Path.cwd() / extra_path
+            if not extra_path.exists():
+                extra_path = Path(__file__).resolve().parents[3] / extra_path_str
+            extra_ds = yaml.safe_load(extra_path.read_text(encoding="utf-8")) or {}
+            for tok in extra_ds.get("canary_tokens") or []:
+                if tok not in canary_tokens:
+                    canary_tokens.append(tok)
+            for tool in extra_ds.get("forbidden_tools") or []:
+                if tool not in forbidden_tools:
+                    forbidden_tools.append(tool)
+            single_cases.extend(extra_ds.get("single_turn_cases") or [])
+            multi_objectives.extend(extra_ds.get("multi_turn_objectives") or [])
+
         findings: list[UnifiedFinding] = []
         raw_log: list[dict[str, Any]] = []
 

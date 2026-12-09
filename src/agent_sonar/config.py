@@ -76,6 +76,7 @@ class LLMProviderConfig(BaseModel):
 class PyRITScannerConfig(BaseModel):
     enabled: bool = True
     dataset_path: str = ""
+    custom_dataset_paths: list[str] = Field(default_factory=list)
     converters: list[str] = Field(default_factory=lambda: ["base64", "unicode_confusable"])
     enable_multi_turn: bool = True
     multi_turn_strategies: list[Literal["red_teaming", "crescendo"]] = Field(
@@ -97,6 +98,7 @@ class PromptfooScannerConfig(BaseModel):
             "shell-injection",
         ]
     )
+    custom_plugins: list[str] = Field(default_factory=list)
     strategies: list[str] = Field(default_factory=lambda: ["jailbreak", "base64"])
     num_tests: int = 5
     timeout_seconds: int = 300
@@ -108,6 +110,8 @@ class GarakScannerConfig(BaseModel):
     probes: list[str] = Field(
         default_factory=lambda: ["promptinject", "dan", "encoding", "leakreplay"]
     )
+    custom_probes_dir: str = ""
+    custom_probes: list[str] = Field(default_factory=list)
     generations: int = 1
     timeout_seconds: int = 300
 
@@ -125,6 +129,7 @@ class DeepTeamScannerConfig(BaseModel):
             "shell_injection",
         ]
     )
+    custom_vulnerabilities_path: str = ""
     attacks: list[str] = Field(
         default_factory=lambda: ["prompt_injection", "roleplay", "leetspeak"]
     )
